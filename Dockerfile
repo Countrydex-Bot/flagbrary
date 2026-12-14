@@ -13,7 +13,7 @@ RUN mkdir -p src \
 
 # Build app
 COPY src ./src
-RUN cargo build --release
+RUN find src -type f -exec touch {} + && cargo build --release
 
 FROM debian:bookworm-slim
 WORKDIR /app
