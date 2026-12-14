@@ -3,6 +3,7 @@ services:
     build: .
     image: ghcr.io/${REPO_OWNER}/flagbrary:latest
     restart: unless-stopped
+    ports: ["5000:5000"]
     expose:
       - "5000"
     environment:
