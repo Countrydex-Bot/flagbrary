@@ -8,6 +8,9 @@ services:
     environment:
       - BIND_ADDR=0.0.0.0:5000
       - FLAGBRARY_ROOT=/app
+    networks:
+      app:
+        ipv4_address: 172.28.0.10
 
   cloudflared:
     image: cloudflare/cloudflared:latest
@@ -17,3 +20,11 @@ services:
     command: tunnel --no-autoupdate run
     environment:
       - TUNNEL_TOKEN=${TUNNEL_TOKEN}
+    networks:
+      - app
+
+networks:
+  app:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24

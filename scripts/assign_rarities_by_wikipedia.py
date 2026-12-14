@@ -308,7 +308,6 @@ def month_range(months: int) -> tuple[str, str]:
 
 def fetch_views(title: str, start: str, end: str, timeout: int = 30) -> int | None:
     # Wikimedia Pageviews API: per-article, monthly granularity
-    # https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/{article}/monthly/{start}/{end}
     encoded = urllib.parse.quote(title, safe="")
     url = (
         "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/"
