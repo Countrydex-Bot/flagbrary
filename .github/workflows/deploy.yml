@@ -46,7 +46,7 @@ jobs:
 
       - name: Deploy
         run: |
-          scp docker-compose.yml srv:/opt/flagbrary/docker-compose.yml
+          scp -P 2222 docker-compose.yml srv:/opt/flagbrary/docker-compose.yml
           ssh srv "cd /opt/flagbrary && \
             echo 'REPO_OWNER=${{ github.repository_owner }}' > .env && \
             echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.repository_owner }}' --password-stdin && \
