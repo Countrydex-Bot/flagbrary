@@ -49,6 +49,6 @@ jobs:
         run: |
           scp docker-compose.yml srv:/opt/flagbrary/docker-compose.yml
           ssh srv "cd /opt/flagbrary && \
-            echo 'REPO_OWNER=${{ github.repository_owner }}' > .env && \
+            printf 'REPO_OWNER=%s\nTUNNEL_TOKEN=%s\n' '${{ github.repository_owner }}' '${{ secrets.TUNNEL_TOKEN }}' > .env && \
             echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.repository_owner }}' --password-stdin && \
             docker compose pull && docker compose up -d"

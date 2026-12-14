@@ -1,7 +1,7 @@
 services:
   web:
     build: .
-    image: flagbrary:latest
+    image: ghcr.io/${REPO_OWNER}/flagbrary:latest
     restart: unless-stopped
     expose:
       - "5000"
