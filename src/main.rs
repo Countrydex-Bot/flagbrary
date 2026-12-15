@@ -145,10 +145,10 @@ fn route_request(path: &str, root: &Path, countries_path: &Path) -> HttpResponse
         }
     }
 
-    // GET /flags/<code> or /flags/<code>.png
+    // GET /flags/<code> or /flags/<code>.webp
     if let Some(rest) = path.strip_prefix("/flags/") {
         let mut code = rest.trim();
-        if let Some(stripped) = code.strip_suffix(".png") {
+        if let Some(stripped) = code.strip_suffix(".webp") {
             code = stripped;
         }
         if code.is_empty() {
@@ -166,6 +166,32 @@ fn route_request(path: &str, root: &Path, countries_path: &Path) -> HttpResponse
             Ok(None) => return HttpResponse::text("404 Not Found", "flag not found"),
             Err(error) => {
                 eprintln!("failed to read flag image: {error}");
+                return HttpResponse::text("500 Internal Server Error", "internal server error");
+            }
+        }
+    }
+
+    // GET /rarity/<code>
+    if let Some(rest) = path.strip_prefix("/rarity/") {
+        let mut code = rest.trim();
+        if let Some(stripped) = code.strip_suffix(".webp") {
+            code = stripped;
+        }
+        if let Some(stripped) = code.strip_suffix(".png") {
+            code = stripped;
+        }
+        if code.is_empty() {
+            return HttpResponse::text("400 Bad Request", "missing flag code");
+        }
+
+        match flagbrary::find_flag_png_by_code(code, root) {
+            Ok(Some((rarity, _path))) => {
+                let body = json!({ "code": code, "rarity": rarity }).to_string();
+                return HttpResponse::json("200 OK", body);
+            }
+            Ok(None) => return HttpResponse::text("404 Not Found", "flag not found"),
+            Err(error) => {
+                eprintln!("failed to resolve flag rarity: {error}");
                 return HttpResponse::text("500 Internal Server Error", "internal server error");
             }
         }
@@ -263,6 +289,75 @@ mod tests {
         assert_eq!(response.status, "500 Internal Server Error");
         assert_eq!(response.content_type, "text/plain; charset=utf-8");
         assert_eq!(response.body, b"internal server error".to_vec());
+
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    fn temp_flags_root(name: &str) -> (PathBuf, PathBuf) {
+        let dir = temp_dir(name);
+        let root = dir.join("flags");
+        fs::create_dir_all(root.join("common")).unwrap();
+        fs::create_dir_all(root.join("rare")).unwrap();
+        fs::create_dir_all(root.join("epic")).unwrap();
+        fs::create_dir_all(root.join("legendary")).unwrap();
+        (dir, root)
+    }
+
+    #[test]
+    fn rarity_endpoint_returns_rarity_for_code() {
+        let (dir, root) = temp_flags_root("rarity_ok");
+        fs::write(root.join("rare").join("bd.png"), b"png").unwrap();
+        let countries_path = dir.join("countries.json");
+        fs::write(&countries_path, "[]").unwrap();
+
+        let response = route_request("/rarity/bd", &root, &countries_path);
+        assert_eq!(response.status, "200 OK");
+        assert_eq!(response.content_type, "application/json");
+        let body: serde_json::Value = serde_json::from_slice(&response.body).unwrap();
+        assert_eq!(body, json!({ "code": "bd", "rarity": "rare" }));
+
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn rarity_endpoint_accepts_extension_suffix() {
+        let (dir, root) = temp_flags_root("rarity_suffix");
+        fs::write(root.join("common").join("en.webp"), b"webp").unwrap();
+        let countries_path = dir.join("countries.json");
+        fs::write(&countries_path, "[]").unwrap();
+
+        let response = route_request("/rarity/en.webp", &root, &countries_path);
+        assert_eq!(response.status, "200 OK");
+        let body: serde_json::Value = serde_json::from_slice(&response.body).unwrap();
+        assert_eq!(body, json!({ "code": "en", "rarity": "common" }));
+
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn rarity_endpoint_returns_404_when_missing() {
+        let (dir, root) = temp_flags_root("rarity_missing");
+        let countries_path = dir.join("countries.json");
+        fs::write(&countries_path, "[]").unwrap();
+
+        let response = route_request("/rarity/zz", &root, &countries_path);
+        assert_eq!(response.status, "404 Not Found");
+        assert_eq!(response.content_type, "text/plain; charset=utf-8");
+        assert_eq!(response.body, b"flag not found".to_vec());
+
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn rarity_endpoint_returns_400_when_code_missing() {
+        let (dir, root) = temp_flags_root("rarity_empty");
+        let countries_path = dir.join("countries.json");
+        fs::write(&countries_path, "[]").unwrap();
+
+        let response = route_request("/rarity/", &root, &countries_path);
+        assert_eq!(response.status, "400 Bad Request");
+        assert_eq!(response.content_type, "text/plain; charset=utf-8");
+        assert_eq!(response.body, b"missing flag code".to_vec());
 
         let _ = fs::remove_dir_all(dir);
     }
